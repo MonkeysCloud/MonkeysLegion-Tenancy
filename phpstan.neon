@@ -1,0 +1,37 @@
+includes:
+    - vendor/phpstan/phpstan/conf/bleedingEdge.neon
+
+parameters:
+    level: 9
+    paths:
+        - src
+        - tests
+
+    scanFiles:
+        - ../database/src/Contracts/ConnectionManagerInterface.php
+        - ../database/src/Contracts/ConnectionInterface.php
+        - ../database/src/Support/ConnectionPoolStats.php
+        - ../database/src/Exceptions/ConfigurationException.php
+        - ../database/src/Exceptions/ConnectionException.php
+        - ../database/src/Exceptions/QueryException.php
+        - ../database/src/Exceptions/TransactionException.php
+        - ../database/src/Types/DatabaseDriver.php
+        - ../database/src/Types/IsolationLevel.php
+        - ../di/src/Contracts/ServiceProviderInterface.php
+        - ../di/src/ContainerBuilder.php
+        - ../entity/src/Attributes/Entity.php
+        - ../entity/src/Attributes/Field.php
+        - ../entity/src/Attributes/Id.php
+        - ../entity/src/Attributes/Timestamps.php
+        - ../entity/src/Attributes/Fillable.php
+        - ../entity/src/Attributes/Index.php
+        - ../events/src/Event.php
+        - ../auth/src/Contract/AuthenticatableInterface.php
+        - ../cli/src/Console/Command.php
+        - ../cli/src/Console/Attributes/Command.php
+        - ../cli/src/Console/Traits/Cli.php
+        - ../cli/src/Console/Output/ProgressBar.php
+        - ../cli/src/Console/Output/Spinner.php
+        - ../cli/src/Console/Output/TableRenderer.php
+
+    tmpDir: var/cache/phpstan

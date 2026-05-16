@@ -1,0 +1,255 @@
+<?php
+declare(strict_types=1);
+
+namespace MonkeysLegion\Tenancy\Cli\Command;
+
+use MonkeysLegion\Cli\Console\Attributes\Command as CommandAttr;
+use MonkeysLegion\Cli\Console\Command;
+use MonkeysLegion\Cli\Console\Traits\Cli;
+
+/**
+ * MonkeysLegion Framework — Tenancy Package
+ *
+ * Publishes tenancy entity, config, and migration stubs
+ * into the host application skeleton.
+ *
+ * Usage: php ml tenancy:install
+ *
+ * @copyright 2026 MonkeysCloud Team
+ * @license   MIT
+ */
+#[CommandAttr('tenancy:install', 'Publish Tenancy entity, config, and migrations into your project')]
+final class TenancyInstallCommand extends Command
+{
+    use Cli;
+
+    protected function handle(): int
+    {
+        $projectRoot = $this->resolveProjectRoot();
+        $packageRoot = dirname(__DIR__, 3);
+        $published = 0;
+        $skipped = 0;
+        $failed = 0;
+
+        $this->showHeader();
+
+        // ── Step 1: Config ──────────────────────────────────────
+        $this->cliLine()
+            ->info('Step 1/3')->space()->muted('Publishing configuration')
+            ->print();
+
+        $configResult = $this->publishFile(
+            "{$packageRoot}/config/tenancy.mlc",
+            "{$projectRoot}/config/tenancy.mlc",
+            $projectRoot,
+        );
+        $this->countResult($configResult, $published, $skipped, $failed);
+
+        // ── Step 2: Entity ──────────────────────────────────────
+        $this->cliLine()->newline()->print();
+        $this->cliLine()
+            ->info('Step 2/3')->space()->muted('Publishing Tenant entity to app/Entity/')
+            ->print();
+
+        $entityResult = $this->publishFile(
+            "{$packageRoot}/src/Entity/Tenant.php",
+            "{$projectRoot}/app/Entity/Tenant.php",
+            $projectRoot,
+        );
+        $this->countResult($entityResult, $published, $skipped, $failed);
+
+        // ── Step 3: Migration ───────────────────────────────────
+        $this->cliLine()->newline()->print();
+        $this->cliLine()
+            ->info('Step 3/3')->space()->muted('Generating migration stub')
+            ->print();
+
+        $migrationFile = $this->generateMigration($projectRoot);
+        if ($migrationFile !== null) {
+            $published++;
+            $this->cliLine()
+                ->success('✓ Generated migration')->space()
+                ->add(str_replace($projectRoot . '/', '', $migrationFile), 'cyan')
+                ->print();
+        }
+
+        // ── Summary ─────────────────────────────────────────────
+        $this->cliLine()->newline()->print();
+        $this->showSummary($published, $skipped, $failed);
+
+        return self::SUCCESS;
+    }
+
+    // ── Internal ────────────────────────────────────────────────
+
+    private function publishFile(string $source, string $target, string $projectRoot): string
+    {
+        if (!file_exists($source)) {
+            $this->cliLine()
+                ->warning('⚠ Source not found:')->space()->add($source, 'yellow')
+                ->print();
+            return 'failed';
+        }
+
+        if (file_exists($target)) {
+            $relative = str_replace($projectRoot . '/', '', $target);
+            $overwrite = $this->confirm("{$relative} already exists. Overwrite?", false);
+            if (!$overwrite) {
+                $this->cliLine()
+                    ->muted('  ↷ Skipped')->space()->add($relative, 'gray')
+                    ->print();
+                return 'skipped';
+            }
+        }
+
+        $dir = dirname($target);
+        if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+            $this->cliLine()
+                ->error('✗ Failed to create directory:')->space()->add($dir, 'red')
+                ->print();
+            return 'failed';
+        }
+
+        if (!copy($source, $target)) {
+            $this->cliLine()
+                ->error('✗ Failed to copy:')->space()->add($source, 'red')
+                ->print();
+            return 'failed';
+        }
+
+        $relative = str_replace($projectRoot . '/', '', $target);
+        $this->cliLine()
+            ->success('✓ Published')->space()->add($relative, 'cyan')
+            ->print();
+
+        return 'published';
+    }
+
+    private function generateMigration(string $projectRoot): ?string
+    {
+        $migrationsDir = "{$projectRoot}/database/migrations";
+        if (!is_dir($migrationsDir) && !mkdir($migrationsDir, 0755, true) && !is_dir($migrationsDir)) {
+            return null;
+        }
+
+        $timestamp = date('Y_m_d_His');
+        $filename = "{$migrationsDir}/{$timestamp}_create_tenants_table.php";
+
+        $content = $this->migrationStub();
+        if (file_put_contents($filename, $content) === false) {
+            return null;
+        }
+
+        return $filename;
+    }
+
+    private function migrationStub(): string
+    {
+        return <<<'PHP'
+<?php
+declare(strict_types=1);
+
+/**
+ * MonkeysLegion Tenancy — Database Migration
+ *
+ * Creates the central tenants table for multi-tenant support.
+ * Auto-generated by tenancy:install
+ */
+return new class {
+    public function up(\PDO $pdo): void
+    {
+        $pdo->exec(<<<'SQL'
+            CREATE TABLE IF NOT EXISTS tenants (
+                id            INTEGER PRIMARY KEY AUTO_INCREMENT,
+                `key`         VARCHAR(64)  NOT NULL UNIQUE,
+                name          VARCHAR(255) NOT NULL,
+                domain        VARCHAR(255) DEFAULT NULL,
+                database_name VARCHAR(128) DEFAULT NULL,
+                schema_name   VARCHAR(128) DEFAULT NULL,
+                plan          VARCHAR(64)  NOT NULL DEFAULT 'free',
+                status        VARCHAR(32)  NOT NULL DEFAULT 'pending',
+                mode          VARCHAR(32)  NOT NULL DEFAULT 'single_db',
+                metadata      JSON         DEFAULT NULL,
+                created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_tenants_key (`key`),
+                INDEX idx_tenants_domain (domain),
+                INDEX idx_tenants_status (status)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        SQL);
+    }
+
+    public function down(\PDO $pdo): void
+    {
+        $pdo->exec('DROP TABLE IF EXISTS tenants');
+    }
+};
+
+PHP;
+    }
+
+    private function countResult(string $result, int &$published, int &$skipped, int &$failed): void
+    {
+        match ($result) {
+            'published' => $published++,
+            'skipped'   => $skipped++,
+            default     => $failed++,
+        };
+    }
+
+    private function resolveProjectRoot(): string
+    {
+        if (function_exists('base_path')) {
+            return base_path();
+        }
+
+        return getcwd() ?: dirname(__DIR__, 5);
+    }
+
+    private function showHeader(): void
+    {
+        $this->cliLine()->newline()->print();
+        $this->cliLine()
+            ->add('MonkeysLegion Tenancy Installer', 'cyan', 'bold')
+            ->print();
+        $this->cliLine()
+            ->muted('Publish Tenant entity, config, and migration stub to your application')
+            ->newline()
+            ->print();
+    }
+
+    private function showSummary(int $published, int $skipped, int $failed): void
+    {
+        $this->cliLine()
+            ->success('✓ Tenancy installation complete!')
+            ->print();
+
+        $this->cliLine()->info('Summary:')->print();
+        $this->cliLine()
+            ->add('  • Published: ', 'white')->add((string) $published, 'green', 'bold')
+            ->print();
+        $this->cliLine()
+            ->add('  • Skipped:   ', 'white')->add((string) $skipped, 'yellow', 'bold')
+            ->print();
+        $this->cliLine()
+            ->add('  • Failed:    ', 'white')->add((string) $failed, $failed > 0 ? 'red' : 'green', 'bold')
+            ->print();
+
+        $this->cliLine()->newline()->print();
+        $this->cliLine()
+            ->muted('Next steps:')
+            ->print();
+        $this->cliLine()
+            ->add('  1. ', 'white')->muted('Run ')->add('php ml migrate', 'cyan')->muted(' to create the tenants table')
+            ->print();
+        $this->cliLine()
+            ->add('  2. ', 'white')->muted('Edit ')->add('config/tenancy.mlc', 'cyan')->muted(' to set your isolation mode')
+            ->print();
+        $this->cliLine()
+            ->add('  3. ', 'white')->muted('Set ')->add('APP_DOMAIN', 'cyan')->muted(' in .env for subdomain resolution')
+            ->print();
+        $this->cliLine()
+            ->add('  4. ', 'white')->muted('Add ')->add('TenantResolverMiddleware', 'cyan')->muted(' to your HTTP pipeline')
+            ->print();
+    }
+}

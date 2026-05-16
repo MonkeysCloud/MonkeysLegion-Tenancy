@@ -1,0 +1,64 @@
+# Tenancy Configuration
+# MonkeysLegion Framework — Tenancy Package
+#
+# This file configures the multi-tenant behavior for your application.
+
+tenancy {
+    # The isolation mode: single_db, schema, database
+    mode = ${TENANCY_MODE:-single_db}
+
+    # Default resolution strategy order (comma-separated)
+    resolvers = ${TENANCY_RESOLVERS:-subdomain,header}
+
+    # Base domain for subdomain resolution
+    # e.g., if base_domain = "example.com", then "acme.example.com" resolves to tenant "acme"
+    base_domain = ${APP_DOMAIN:-localhost}
+
+    # Header name for header-based resolution
+    header_name = ${TENANCY_HEADER:-X-Tenant-ID}
+
+    # Path prefix for path-based resolution (e.g., /t/{key}/...)
+    path_prefix = ${TENANCY_PATH_PREFIX:-/t/}
+
+    # Query parameter name for query-based resolution
+    query_param = ${TENANCY_QUERY_PARAM:-tenant}
+
+    # Tenant database/schema prefix
+    tenant_prefix = ${TENANCY_PREFIX:-tenant_}
+
+    # Central database connection name (hosts the tenants table)
+    central_connection = ${TENANCY_CENTRAL_CONNECTION:-default}
+
+    # Default plan for new tenants
+    default_plan = ${TENANCY_DEFAULT_PLAN:-free}
+
+    # Queue configuration
+    queue {
+        # Per-tenant queue isolation (each tenant gets its own queue name)
+        per_tenant = ${TENANCY_QUEUE_PER_TENANT:-true}
+        # Queue name template: {tenant_key} will be replaced
+        name_template = ${TENANCY_QUEUE_TEMPLATE:-tenant_{tenant_key}}
+    }
+
+    # Cache configuration
+    cache {
+        # Cache key prefix template
+        prefix_template = ${TENANCY_CACHE_PREFIX:-tenant:{tenant_id}:}
+    }
+
+    # Storage configuration
+    storage {
+        # Storage root path template
+        path_template = ${TENANCY_STORAGE_PATH:-tenants/{tenant_key}/}
+    }
+
+    # Lifecycle hooks
+    lifecycle {
+        # Run migrations automatically on tenant creation
+        auto_migrate = ${TENANCY_AUTO_MIGRATE:-true}
+        # Run seeders automatically on tenant creation
+        auto_seed = ${TENANCY_AUTO_SEED:-true}
+        # Create backup before tenant deletion
+        backup_on_delete = ${TENANCY_BACKUP_ON_DELETE:-true}
+    }
+}
