@@ -485,9 +485,12 @@ $tenant->getMetadataValue('max_users'); // 50
 ## Testing
 
 ```bash
-composer test
-composer phpstan
+composer install
+vendor/bin/phpunit
+vendor/bin/phpunit --testsuite Integration
 ```
+
+The integration suite requires `pdo_sqlite` and uses an in-memory database. It compares cold and reused workers after a successful or throwing tenant request, checking that missing or unknown tenants still get a 404 and that a different tenant sees only its own rows.
 
 ## License
 
