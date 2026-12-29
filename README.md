@@ -492,6 +492,37 @@ vendor/bin/phpunit --testsuite Integration
 
 The integration suite requires `pdo_sqlite` and uses an in-memory database. It compares cold and reused workers after a successful or throwing tenant request, checking that missing or unknown tenants still get a 404 and that a different tenant sees only its own rows.
 
+### CI quality gate
+
+`Quality gate` requires all four CI jobs to pass: PHP 8.4 and 8.5, each with
+lowest and latest compatible stable dependencies. Every job validates the
+manifest, checks platform requirements, audits the resolved dependencies, and
+runs both test suites. MonkeysLegion dependencies are limited to the 2.x line.
+HTTP requires `^2.3` because the worker test reuses a middleware dispatcher
+across requests; the 2.1 and 2.2 versions advance a single-use cursor.
+
+The latest-dependency jobs also run level-9 PHPStan with Composer-installed
+packages, not sibling checkouts. The baseline records three pre-existing findings;
+new findings still fail the check.
+
+To reproduce a job, start with a fresh disposable checkout on the matching PHP
+version with `pdo_sqlite` and Composer 2:
+
+```bash
+composer validate --strict
+composer config minimum-stability stable
+# Add --prefer-lowest for the lowest-dependency job.
+composer update --no-interaction --prefer-dist --no-scripts --prefer-stable
+composer check-platform-reqs --lock
+composer audit --locked
+vendor/bin/phpunit --do-not-cache-result
+# Latest job only:
+vendor/bin/phpstan analyse --no-progress --memory-limit=512M
+```
+
+The stability override and generated lock file are local to the checkout; do not
+commit them.
+
 ## License
 
 MIT © [MonkeysCloud](https://monkeys.cloud)

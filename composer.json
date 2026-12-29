@@ -22,12 +22,12 @@
   "homepage": "https://monkeyslegion.com/docs/packages/tenancy",
   "require": {
     "php": "^8.4",
-    "monkeyscloud/monkeyslegion-core": "*",
-    "monkeyscloud/monkeyslegion-di": "*",
-    "monkeyscloud/monkeyslegion-database": "*",
-    "monkeyscloud/monkeyslegion-entity": "*",
-    "monkeyscloud/monkeyslegion-events": "*",
-    "monkeyscloud/monkeyslegion-http": "*",
+    "monkeyscloud/monkeyslegion-core": "^2.0",
+    "monkeyscloud/monkeyslegion-di": "^2.0",
+    "monkeyscloud/monkeyslegion-database": "^2.0",
+    "monkeyscloud/monkeyslegion-entity": "^2.0",
+    "monkeyscloud/monkeyslegion-events": "^2.0",
+    "monkeyscloud/monkeyslegion-http": "^2.3",
     "psr/http-message": "^2.0",
     "psr/http-server-middleware": "^1.0",
     "psr/http-server-handler": "^1.0"

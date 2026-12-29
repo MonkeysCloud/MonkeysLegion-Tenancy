@@ -1,0 +1,19 @@
+parameters:
+	ignoreErrors:
+		-
+			rawMessage: Variable $insertId is never read.
+			identifier: variable.unused
+			count: 1
+			path: src/Lifecycle/TenantManager.php
+
+		-
+			rawMessage: 'Call to static method PHPUnit\Framework\Assert::assertSame() with MonkeysLegion\Tenancy\Entity\Tenant and MonkeysLegion\Tenancy\Entity\Tenant will always evaluate to true.'
+			identifier: staticMethod.alreadyNarrowedType
+			count: 1
+			path: tests/Unit/TenantContextTest.php
+
+		-
+			rawMessage: Unreachable statement - code above always terminates.
+			identifier: deadCode.unreachable
+			count: 1
+			path: tests/Unit/TenantContextTest.php
